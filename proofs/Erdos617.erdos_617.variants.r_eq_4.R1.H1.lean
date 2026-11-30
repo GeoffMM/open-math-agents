@@ -1,6 +1,8 @@
 import OMAReductions.R_Erdos617_erdos_617_variants_r_eq_4_R1
 
 /-! # The nine-vertex Ramsey step for Erdős 617 -/
+-- Based on the existing nine-vertex proof and the six-vertex neighborhood partition
+-- in the project's proof of Erdos617.erdos_617.variants.r_eq_3.
 namespace OMA.FourColorLocal
 open Finset SimpleGraph
 open scoped Classical
@@ -31,20 +33,19 @@ private lemma ramseySix (G : SimpleGraph V) (X : Finset V) (six : 6 ≤ X.card)
     simpa [A,B,card_erase_of_mem hx] using card_filter_add_card_filter_not (s := X.erase x) (p := G.Adj x)
   by_cases big : 2 < A.card
   · obtain ⟨a,b,d,ha,hb,hd,ab,ad,bd⟩ := two_lt_card_iff.mp big
-    have extA (y) (hy : y ∈ A) : y ∈ X ∧ G.Adj x y :=
-      ⟨(mem_erase.mp (mem_filter.mp hy).1).2,(mem_filter.mp hy).2⟩
-    rcases edges a (extA a ha).1 b (extA b hb).1 d (extA d hd).1 ab ad bd with e|e|e
-    · exact mk x a b hx (extA a ha).1 (extA b hb).1 (extA a ha).2 (extA b hb).2 e
-    · exact mk x a d hx (extA a ha).1 (extA d hd).1 (extA a ha).2 (extA d hd).2 e
-    · exact mk x b d hx (extA b hb).1 (extA d hd).1 (extA b hb).2 (extA d hd).2 e
+    simp only [A, mem_filter, mem_erase] at ha hb hd
+    rcases edges a ha.1.2 b hb.1.2 d hd.1.2 ab ad bd with e|e|e
+    · exact mk x a b hx ha.1.2 hb.1.2 ha.2 hb.2 e
+    · exact mk x a d hx ha.1.2 hd.1.2 ha.2 hd.2 e
+    · exact mk x b d hx hb.1.2 hd.1.2 hb.2 hd.2 e
   · obtain ⟨a,b,d,ha,hb,hd,ab,ad,bd⟩ := two_lt_card_iff.mp (by omega : 2 < B.card)
-    have info (y) (hy : y ∈ B) : y ≠ x ∧ y ∈ X ∧ ¬ G.Adj x y :=
-      ⟨(mem_erase.mp (mem_filter.mp hy).1).1,(mem_erase.mp (mem_filter.mp hy).1).2,(mem_filter.mp hy).2⟩
-    have link (y z) (hy : y ∈ B) (hz : z ∈ B) (ne : y ≠ z) : G.Adj y z :=
-      ((edges x hx y (info y hy).2.1 z (info z hz).2.1 (info y hy).1.symm (info z hz).1.symm ne
-        ).resolve_left (info y hy).2.2).resolve_left (info z hz).2.2
-    exact mk a b d (info a ha).2.1 (info b hb).2.1 (info d hd).2.1
-      (link a b ha hb ab) (link a d ha hd ad) (link b d hb hd bd)
+    simp only [B, mem_filter, mem_erase] at ha hb hd
+    have link {y z : V} (hy : (y ≠ x ∧ y ∈ X) ∧ ¬ G.Adj x y)
+        (hz : (z ≠ x ∧ z ∈ X) ∧ ¬ G.Adj x z) (ne : y ≠ z) : G.Adj y z :=
+      ((edges x hx y hy.1.2 z hz.1.2 hy.1.1.symm hz.1.1.symm ne
+        ).resolve_left hy.2).resolve_left hz.2
+    exact mk a b d ha.1.2 hb.1.2 hd.1.2 (link ha hb ab) (link ha hd ad) (link hb hd bd)
+
 private lemma ramseyNine [Fintype V] (G : SimpleGraph V) (X : Finset V) (size : 9 ≤ X.card)
     (edges : ∀ a ∈ X, ∀ b ∈ X, ∀ d ∈ X, a ≠ b → a ≠ d → b ≠ d →
       G.Adj a b ∨ G.Adj a d ∨ G.Adj b d) :
@@ -140,10 +141,12 @@ private lemma extendClique [Fintype V] (G : SimpleGraph V) {T : Finset V}
   have le := card_le_card sub
   simpa [ne,old,orig,count (insert z T)] using le
 
-private lemma localRamsey [Fintype V] (G : SimpleGraph V) (X : Finset V) (size : 9 ≤ X.card)
-    (edges : ∀ a ∈ X, ∀ b ∈ X, ∀ d ∈ X, a ≠ b → a ≠ d → b ≠ d →
-      G.Adj a b ∨ G.Adj a d ∨ G.Adj b d) :
-    ∃ S ⊆ X, S.card = 5 ∧ 8 ≤ (G.induce (S : Set V)).edgeFinset.card := by
+end OMA.FourColorLocal
+
+open OMA.FourColorLocal Finset SimpleGraph
+
+theorem OMA.solution : OMA.R_Erdos617_erdos_617_variants_r_eq_4_R1.H1 := by
+  intro V _ _ G X size edges
   classical
   obtain ⟨Q,qsub,four,cl⟩ := ramseyNine G X size edges
   by_contra! sparse
@@ -181,8 +184,3 @@ private lemma localRamsey [Fintype V] (G : SimpleGraph V) (X : Finset V) (size :
   norm_num [Nat.choose] at count
   omega
 
-end OMA.FourColorLocal
-
-theorem OMA.solution : OMA.R_Erdos617_erdos_617_variants_r_eq_4_R1.H1 := by
-  intro V _ _ G X size h
-  exact OMA.FourColorLocal.localRamsey G X size h
